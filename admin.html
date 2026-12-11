@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel · doocitos</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--wine:#821b2f;--pink:#f9c0c8;--bg:#fff8f3;--ink:#3b0d18;--muted:#80545c;--line:#f0d9dc}
+*{box-sizing:border-box;margin:0}
+body{font-family:Montserrat,system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:680px;margin:0 auto;padding:20px 16px 110px}
+h1{font-size:24px;font-weight:800;color:var(--wine)}
+h2{font-size:17px;font-weight:800;margin:28px 0 8px;color:var(--wine)}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.card.in{background:#fff6f7}
+label.f{display:block;margin:12px 0}
+label.f span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
+input[type=text],input[type=password],input[type=color],textarea,select{width:100%;border:2px solid var(--line);border-radius:12px;padding:11px 12px;font:15px Montserrat,sans-serif;background:#fff;color:inherit}
+input[type=color]{height:44px;padding:4px}
+textarea{min-height:70px;resize:vertical}
+.btn{appearance:none;border:0;cursor:pointer;font:700 14px Montserrat,sans-serif;border-radius:12px;padding:13px 18px;background:var(--wine);color:#fff}
+.btn.g{background:none;color:var(--wine);border:2px solid var(--wine)}
+.btn.s{padding:8px 12px;font-size:12px;border-radius:999px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.msg{font-size:13px;font-weight:600;color:var(--wine);margin-top:10px}
+.err{color:#b00020}
+.pv{width:70px;height:70px;border-radius:12px;object-fit:cover;background:var(--pink)}
+.save{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));display:none}
+.save .in{max-width:680px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.save .btn{flex:1}
+.hide{display:none}
+#login{max-width:380px;margin:12vh auto 0}
+.top{display:flex;justify-content:space-between;align-items:center}
+.small{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>Painel da doocitos</h1>
+  <p class="small" style="margin-top:6px">Entre para editar o cardápio.</p>
+  <label class="f"><span>Usuário</span><input type="text" id="u" autocomplete="username" autocapitalize="none"></label>
+  <label class="f"><span>Senha</span><input type="password" id="p" autocomplete="current-password"></label>
+  <button class="btn" id="go" style="width:100%;margin-top:6px">Entrar</button>
+  <div class="msg err" id="lmsg"></div>
+</div>
+
+<div id="app" class="hide">
+  <div class="top"><h1>Painel da doocitos</h1><button class="btn g s" id="out">Sair</button></div>
+  <p class="small" style="margin-top:4px">Mude o que quiser e toque em <b>Salvar</b>. O cardápio dos clientes atualiza na hora.</p>
+  <div id="ed"></div>
+</div>
+
+<div class="save" id="saveBar"><div class="in"><span class="msg" id="smsg" style="margin:0"></span><button class="btn" id="save">Salvar</button></div></div>
+
+<script src="default-menu.js"></script>
+<script>
+var T=sessionStorage.getItem('dtoken')||'',D=null,uid=1;
+function $(i){return document.getElementById(i);}
+function nid(){return 'n'+Date.now().toString(36)+(uid++);}
+function E(tag,a,kids){var e=document.createElement(tag);a=a||{};Object.keys(a).forEach(function(k){if(k==='on'){Object.keys(a.on).forEach(function(ev){e.addEventListener(ev,a.on[ev]);});}else if(k==='text')e.textContent=a[k];else e[k]=a[k];});(kids||[]).forEach(function(c){if(c)e.appendChild(typeof c==='string'?document.createTextNode(c):c);});return e;}
+function F(label,obj,key,o){o=o||{};var i=E(o.area?'textarea':'input',o.area?{}:{type:o.type||'text'});i.value=obj[key]==null?'':obj[key];i.addEventListener('input',function(){obj[key]=i.value;});return E('label',{className:'f'},[E('span',{text:label}),i]);}
+function L(label,hint,get,set){var t=E('textarea',{placeholder:hint});t.value=get();t.addEventListener('input',function(){set(t.value);});return E('label',{className:'f'},[E('span',{text:label}),t]);}
+function SEL(label,obj,key,opts){var s=E('select');opts.forEach(function(o){var x=E('option',{value:o[0],text:o[1]});s.appendChild(x);});s.value=obj[key]||opts[0][0];s.addEventListener('change',function(){obj[key]=s.value;});return E('label',{className:'f'},[E('span',{text:label}),s]);}
+function B(txt,fn,cls){return E('button',{className:'btn s '+(cls||'g'),text:txt,type:'button',on:{click:fn}});}
+function mv(arr,i,d){var j=i+d;if(j<0||j>=arr.length)return;var x=arr.splice(i,1)[0];arr.splice(j,0,x);draw();}
+function delB(arr,i){var b=E('button',{className:'btn s g',text:'🗑 Excluir',type:'button'});b.onclick=function(){if(b.dataset.s){arr.splice(i,1);draw();}else{b.dataset.s=1;b.textContent='Confirmar?';}};return b;}
+
+function show(on){$('login').classList.toggle('hide',on);$('app').classList.toggle('hide',!on);$('saveBar').style.display=on?'block':'none';}
+
+$('go').onclick=function(){
+  $('lmsg').textContent='';$('go').disabled=true;
+  fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:$('u').value.trim(),pass:$('p').value})})
+  .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+  .then(function(x){$('go').disabled=false;if(!x.ok){$('lmsg').textContent=x.j.error||'Erro ao entrar.';return;}T=x.j.token;sessionStorage.setItem('dtoken',T);$('p').value='';load();})
+  .catch(function(){$('go').disabled=false;$('lmsg').textContent='Sem conexão. Tente de novo.';});
+};
+$('p').addEventListener('keydown',function(e){if(e.key==='Enter')$('go').click();});
+$('out').onclick=function(){sessionStorage.removeItem('dtoken');T='';D=null;show(false);};
+
+function load(){
+  fetch('/api/menu',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+    D=(d&&d.shop&&d.cats)?d:JSON.parse(JSON.stringify(window.DEFAULT_MENU));
+    D.cats.forEach(function(c){c.items.forEach(function(it){if(!it.status)it.status=(it.on===false?'out':'ok');});});
+    if(!D.shop.status)D.shop.status='open';
+    show(true);draw();
+  }).catch(function(){$('lmsg').textContent='Não consegui carregar o cardápio.';});
+}
+
+function resize(file,cb){
+  var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
+    var m=520,w=im.width,h=im.height,k=Math.min(1,m/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+    var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',0.78));
+  };im.onerror=function(){cb(null);};im.src=r.result;};r.readAsDataURL(file);
+}
+
+function draw(){
+  var y=window.scrollY,root=E('div'),s=D.shop;
+  root.appendChild(E('h2',{text:'A loja'}));
+  var c0=E('div',{className:'card'});
+  c0.appendChild(SEL('Estado da loja',s,'status',[['open','Aberta (recebendo pedidos)'],['closed','Fechada (ninguém consegue pedir)']]));
+  c0.appendChild(F('Aviso quando estiver fechada',s,'closedMsg'));
+  c0.appendChild(F('Horário (texto que aparece no topo, ex: Horário: em breve)',s,'hours'));
+  c0.appendChild(F('Nome da loja',s,'name'));c0.appendChild(F('Frase embaixo do nome',s,'tagline'));
+  c0.appendChild(F('WhatsApp (só números, com 55 + DDD)',s,'whatsapp'));
+  c0.appendChild(F('Chave Pix',s,'pixKey'));c0.appendChild(F('Tipo da chave (e-mail, CPF, celular)',s,'pixType'));
+  c0.appendChild(F('Endereço para retirada',s,'pickup'));
+  c0.appendChild(F('Avisos na parte de baixo do cardápio (um por linha)',s,'notice',{area:true}));
+  c0.appendChild(F('Cor principal (bordô)',s,'wine',{type:'color'}));c0.appendChild(F('Cor clara (rosa)',s,'pink',{type:'color'}));
+  root.appendChild(c0);
+
+  root.appendChild(E('h2',{text:'Cardápio'}));
+  D.cats.forEach(function(c,ci){
+    var cb=E('div',{className:'card'});
+    cb.appendChild(F('Categoria',c,'name'));cb.appendChild(F('Frase da categoria',c,'sub'));
+    c.items.forEach(function(it,ii){
+      var ib=E('div',{className:'card in'});
+      ib.appendChild(F('Nome do produto',it,'name'));
+      ib.appendChild(SEL('Situação do produto',it,'status',[['ok','Disponível'],['soon','Em breve'],['out','Em falta'],['hidden','Escondido']]));
+      ib.appendChild(F('Descrição',it,'desc',{area:true}));ib.appendChild(F('Composição / ingredientes',it,'comp',{area:true}));
+      ib.appendChild(F('O que o cliente escolhe (ex: Recheio, Sabor)',it,'label'));
+      ib.appendChild(L('Opções (uma por linha)','Nutella\nLeite Ninho',function(){return (it.opts||[]).join('\n');},function(v){it.opts=v.split('\n').map(function(x){return x.trim();}).filter(Boolean);}));
+      ib.appendChild(L('Tamanhos e preços (uma linha por tamanho: nome | preço)','P · serve 4-6 | 85\nM · serve 6-12 | 140',function(){return it.sizes.map(function(z){return z.n+' | '+z.p;}).join('\n');},function(v){it.sizes=v.split('\n').map(function(l){var p=l.split('|');return {n:(p[0]||'').trim(),p:parseFloat(String(p[1]||'0').replace(',','.'))||0};}).filter(function(z){return z.n;});}));
+      ib.appendChild(F('Emoji (aparece se não tiver foto)',it,'emoji'));
+      var ph=E('div',{className:'tools'});
+      if(it.photo)ph.appendChild(E('img',{className:'pv',src:it.photo,alt:''}));
+      var fi=E('input',{type:'file',accept:'image/*'});
+      fi.onchange=function(){var f=fi.files[0];if(!f)return;resize(f,function(d){if(d){it.photo=d;draw();}else alert('Não consegui ler essa imagem.');});};
+      ph.appendChild(fi);
+      if(it.photo)ph.appendChild(B('Remover foto',function(){it.photo='';draw();}));
+      ib.appendChild(ph);
+      var tl=E('div',{className:'tools'});tl.appendChild(B('↑',function(){mv(c.items,ii,-1);}));tl.appendChild(B('↓',function(){mv(c.items,ii,1);}));tl.appendChild(delB(c.items,ii));ib.appendChild(tl);
+      cb.appendChild(ib);
+    });
+    var ct=E('div',{className:'tools'});
+    ct.appendChild(B('+ Novo produto',function(){c.items.push({id:nid(),name:'Novo produto',desc:'',comp:'',emoji:'🍪',photo:'',label:'Recheio',opts:[],sizes:[{n:'Único',p:0}],status:'ok'});draw();},'s'));
+    ct.appendChild(B('↑ categoria',function(){mv(D.cats,ci,-1);}));ct.appendChild(B('↓ categoria',function(){mv(D.cats,ci,1);}));ct.appendChild(delB(D.cats,ci));
+    cb.appendChild(ct);root.appendChild(cb);
+  });
+  root.appendChild(B('+ Nova categoria',function(){D.cats.push({id:nid(),name:'Nova categoria',sub:'',items:[]});draw();},'s'));
+  $('ed').innerHTML='';$('ed').appendChild(root);window.scrollTo(0,y);
+}
+
+$('save').onclick=function(){
+  var m=$('smsg');m.className='msg';m.textContent='Salvando…';$('save').disabled=true;
+  fetch('/api/menu',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+T},body:JSON.stringify(D)})
+  .then(function(r){return r.json().then(function(j){return {ok:r.ok,s:r.status,j:j};});})
+  .then(function(x){$('save').disabled=false;
+    if(x.s===401){m.className='msg err';m.textContent=x.j.error||'Entre de novo.';sessionStorage.removeItem('dtoken');setTimeout(function(){show(false);},1200);return;}
+    if(!x.ok){m.className='msg err';m.textContent=x.j.error||'Não salvou.';return;}
+    m.textContent='Salvo ✓ já está no ar';setTimeout(function(){m.textContent='';},3000);})
+  .catch(function(){$('save').disabled=false;m.className='msg err';m.textContent='Sem conexão. Não salvou.';});
+};
+
+if(T){load();}
+</script>
+</body>
+</html>
